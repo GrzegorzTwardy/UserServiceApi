@@ -108,12 +108,33 @@ namespace NoMusicAppApi
                 {
                     var dbContext = scope.ServiceProvider.GetRequiredService<DataContext>();
 
-                    // tworzenie bazy na bazie migracji
-                    dbContext.Database.Migrate();
+                    var retries = 10;
+                    var delay = TimeSpan.FromSeconds(5);
+                    var connected = false;
+
+                    while (!connected && retries > 0)
+                    {
+                        try
+                        {
+                            Console.WriteLine("Trying to connect to SQL Server...");
+                            dbContext.Database.Migrate();
+                            connected = true;
+                            Console.WriteLine("Database ready.");
+                        }
+                        catch (Exception ex)
+                        {
+                            retries--;
+                            Console.WriteLine($"SQL Server not ready yet. Retries left: {retries}");
+                            Console.WriteLine(ex.Message);
+                            Thread.Sleep(delay);
+                        }
+                    }
+
+                    if (!connected)
+                        throw new Exception("Could not connect to SQL Server after multiple retries.");
 
                     if (!app.Environment.IsEnvironment("Testing"))
                     {
-                        // Seed the database
                         var seeder = scope.ServiceProvider.GetRequiredService<INoMusicAppSeeder>();
                         seeder.SeedData();
                     }
